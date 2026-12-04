@@ -1,0 +1,6 @@
+{
+  "name": "FIDMAS · Diagnóstico, TDA y Simulador de Estrés",
+  "description": "Dashboard ejecutivo interactivo y laboratorio de pruebas de estrés basado en el Diagnóstico y Teoría del Cambio de FIDMAS (Entrega 2), listo para despliegue en Cloudflare.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

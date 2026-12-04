@@ -1,0 +1,20 @@
+name = "fidmas-diagnostico-tda"
+compatibility_date = "2026-06-01"
+pages_build_output_dir = "dist"
+
+[vars]
+ENVIRONMENT = "production"
+FX_BASE_ASSUMPTION = "17.50"
+ANNUAL_PLAN_MXN = "2150920"
+DONOR_CAP_RULE_PCT = "35"
+PII_STORAGE_ALLOWED = "false"
+
+# Uncomment and replace with your Cloudflare KV namespace ID after running:
+# npx wrangler kv namespace create FIDMAS_STRESS_KV
+# [[kv_namespaces]]
+# binding = "FIDMAS_STRESS_KV"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[env.preview.vars]
+ENVIRONMENT = "staging-stress-isolated"
+STRESS_ISOLATION_HEADER = "X-Fidmas-Stress-Mode"
