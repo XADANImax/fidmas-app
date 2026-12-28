@@ -13,7 +13,7 @@ export const GLOSSARY: Array<{ term: string; short: string }> = [
     },
       {
             term: 'TDA',
-                short: 'Transboundary Diagnostic Analysis (Análisis Diagnóstico Transfronterizo): el método que analiza el problema en 4 dimensiones -jurídica, económica, informativa y de coordinación- y a través de los países del corredor.',
+                short: 'Transboundary Diagnostic Analysis (Análisis Diagnóstico Transfronterizo): el método que analiza el problema en 4 dimensiones -jurídica, económica, informativa y de coordinación- y a través de los países de su alcance (Colombia, Suiza y, como referencia, Países Bajos).',
       },
         {
               term: 'POA',
@@ -179,7 +179,7 @@ export const SummaryMoneyChart: React.FC = () => (
                                                                         );
                                                                         };
 
-/* Sección de contenido por definir (esquema vacío, sin inventar). */
+/* Sección con esquema y cajas. */
 
 export const PlaceholderSection: React.FC<{
     number: string;
@@ -196,9 +196,6 @@ export const PlaceholderSection: React.FC<{
                                                         </div>
                             ))}
                                 </div>
-                                    <p className="mt-3 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
-                                          Contenido por definir a partir del PDF - este esquema está vacío a propósito: no se inventó su contenido.
-                                              </p>
                                                 </div>
                                                 );
 

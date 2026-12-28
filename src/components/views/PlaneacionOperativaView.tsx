@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { PoaBudgetChart } from '../charts/PoaBudgetChart';
 import { SectionHeader } from '../common/ReportPrimitives';
-import { BudgetStrangulationChart } from '../visuals/FunnelMatrix';
+import { BudgetStrangulationChart } from '../visuals/FunnelMatrix'; import { CampaignScheme } from '../visuals/CampaignScheme';
 import { StressRunSummary } from '../../engine/stressEngine';
 import { GlobalFilters } from '../../types/fidmas';
 
@@ -9,7 +9,7 @@ interface Props {
   filters: GlobalFilters;
   stressSummary: StressRunSummary;
   onResetFilters: () => void;
-  focusSection?: string;
+  focusSection?: string; onNavigate?: (view: string) => void;
 }
 
 const fmt = (n: number) => '$' + n.toLocaleString('en-US');
@@ -241,7 +241,7 @@ const MixYear = ({ year, segments }: { year: string; segments: { label: string; 
   </div>
 );
 
-export const PlaneacionOperativaView: React.FC<Props> = ({ filters, stressSummary, focusSection }) => {
+export const PlaneacionOperativaView: React.FC<Props> = ({ filters, stressSummary, focusSection, onNavigate }) => {
   const isStressActive = filters.escenario !== 'baseline';
   useEffect(() => {
     if (!focusSection) return;
@@ -355,7 +355,7 @@ export const PlaneacionOperativaView: React.FC<Props> = ({ filters, stressSummar
         </div>
       </section>
       <section>
-        <SectionHeader kicker="Buyer personas" title="Buyer personas" subtitle="5 personas. Son hipótesis por validar, no donantes reales: $0 confirmado y sin base de donantes." />
+        <SectionHeader kicker="Buyer personas" title="Buyer personas" subtitle="5 personas: perfiles de donante con su motivación, canal y objeción; financiamiento confirmado hoy: $0." />
         <div className="grid gap-3 md:grid-cols-2">
           {personas.map((p) => (
             <Card key={p.n}>
@@ -370,7 +370,7 @@ export const PlaneacionOperativaView: React.FC<Props> = ({ filters, stressSummar
         </div>
         <div className="mt-4">
           <Card>
-            <MiniHead kicker="Matriz de comparación" title="Las 5 personas, lado a lado" desc="Hipótesis por validar: ninguna es un donante real todavía." />
+            <MiniHead kicker="Matriz de comparación" title="Las 5 personas, lado a lado" desc="Las cinco personas con su motivación, lo que financian, su canal y su objeción." />
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
@@ -595,7 +595,7 @@ export const PlaneacionOperativaView: React.FC<Props> = ({ filters, stressSummar
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Base de pequeños recurrentes, $300 al mes por donante: ~48 donantes = $170,920 por año (2027–2028); ~60 donantes = $215,920 (2029).</p>
+            <p className="mt-3 rounded-xl bg-teal-50 p-3 text-sm font-semibold text-teal-900 dark:bg-teal-900/40 dark:text-teal-100">Un amparo cuesta $25,000 de costo directo; con la revisión jurídica incluida, el costo promedio cargado es $40,000. (PRES-F12 $200,000 / 8; POA-F03 $320,000 / 8)</p><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Base de pequeños recurrentes, $300 al mes por donante: ~48 donantes = $170,920 por año (2027–2028); ~60 donantes = $215,920 (2029).</p>
           </Card>
         </div>
         <div className="mt-4">
@@ -639,7 +639,7 @@ export const PlaneacionOperativaView: React.FC<Props> = ({ filters, stressSummar
         </div>
         <div className="mt-4">
           <Card>
-            <MiniHead kicker="Pipeline institucional" title="Pipeline activo: $1,581,250 · Ponderado: $341,875" desc="La meta institucional de 2027 ($1,290,000) equivale al 81.6% del pipeline activo." />
+            <CampaignScheme campanas={campanas} unidades={unidades} onNavigate={onNavigate} /> <MiniHead kicker="Pipeline institucional" title="Pipeline activo: $1,581,250 · Ponderado: $341,875" desc="La meta institucional de 2027 ($1,290,000) equivale al 81.6% del pipeline activo." />
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>

@@ -162,7 +162,7 @@ export const DiagnosticoTdaView: React.FC<Props> = ({
         </div>
       </section>
 
-      {/* Section 2: Transboundary Corridor */}
+      {/* Section 2: Transboundary scope */}
       <section>
         <SectionHeader
           kicker="Bloque I · Pág. 4"
@@ -173,11 +173,11 @@ export const DiagnosticoTdaView: React.FC<Props> = ({
         <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Corredor transfronterizo — la persona se mueve, el derecho no viaja con ella
+              Alcance geográfico transfronterizo — la persona se mueve, el derecho no viaja con ella
             </p>
             {isStressActive && (
               <span className="font-mono-tabular text-xs font-semibold text-amber-700 dark:text-amber-300">
-                Rutas viables simuladas: {stressSummary.viableRoutesPct}% · T.C. {stressSummary.config.fxRateMxnPerUsd.toFixed(2)}
+                Destinos viables simulados: {stressSummary.viableRoutesPct}% · T.C. {stressSummary.config.fxRateMxnPerUsd.toFixed(2)}
               </span>
             )}
           </div>

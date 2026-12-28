@@ -39,13 +39,13 @@ import { CloudflareArchitectureView } from './components/views/CloudflareArchite
 import { ArbolSolucionesView } from './components/views/ArbolSolucionesView';
 import { PlaneacionEstrategicaView } from './components/views/PlaneacionEstrategicaView';
 import { PlaneacionOperativaView } from './components/views/PlaneacionOperativaView';
-import { GobernanzaView } from './components/views/GobernanzaView';
+import { GobernanzaView } from './components/views/GobernanzaView'; import DesarrolloProcuracionView from './components/views/DesarrolloProcuracionView';
 
 type NavItem = { id: ViewId; label: string; pages: string; icon: React.FC<{ className?: string }> };
 const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   { title: '1 - Identificar el problema', items: [
     { id: 'resumen', label: 'Resumen y Alcance', pages: 'Págs. 1-2', icon: FileText },
-    { id: 'diagnostico', label: 'Diagnóstico TDA y Corredor', pages: 'Págs. 3-5', icon: Compass },
+    { id: 'diagnostico', label: 'Diagnóstico TDA y Alcance', pages: 'Págs. 3-5', icon: Compass },
     { id: 'actores', label: 'Actores, 5 Pasos y Barreras', pages: 'Págs. 6-10', icon: Users },
   ] },
   { title: '2 - Teoría del cambio', items: [
@@ -62,7 +62,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { id: 'procuracion', label: 'Plan de procuración de fondos', pages: '2027-2029', icon: HandCoins },
   ] },
   { title: '6 - Gobernanza / Desarrollo institucional', items: [
-    { id: 'gobernanza', label: 'Gobernanza institucional', pages: '4.1-4.7', icon: Users },
+    { id: 'gobernanza', label: 'Gobernanza institucional', pages: '4.1-4.7', icon: Users }, { id: 'desarrolloProcuracion', label: 'Desarrollo institucional — Procuración de fondos', pages: '6.1', icon: HandCoins },
   ] },
   { title: '7 - Laboratorio de Estrés', items: [
     { id: 'estres', label: 'Laboratorio de Estrés', pages: '6 Módulos', icon: Activity },
@@ -411,18 +411,18 @@ export default function App() {
         <PlaneacionOperativaView
           filters={filters}
           stressSummary={stressSummary}
-          onResetFilters={handleResetFiltersOnly}
+          onResetFilters={handleResetFiltersOnly} onNavigate={() => setActiveView('desarrolloProcuracion')}
         />
       )}
       {activeView === 'procuracion' && (
           <PlaneacionOperativaView
             filters={filters}
             stressSummary={stressSummary}
-            onResetFilters={handleResetFiltersOnly}
+            onResetFilters={handleResetFiltersOnly} onNavigate={() => setActiveView('desarrolloProcuracion')}
             focusSection="procuracion"
           />
         )}
-        {activeView === 'gobernanza' && <GobernanzaView />}
+        {activeView === 'gobernanza' && <GobernanzaView />} {activeView === 'desarrolloProcuracion' && <DesarrolloProcuracionView onNavigate={() => setActiveView('procuracion')} />}
           </div>
         </main>
 

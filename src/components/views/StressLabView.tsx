@@ -1,23 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Activity,
-  AlertTriangle,
-  Download,
-  Pause,
-  Play,
-  RotateCcw,
-  Server,
-} from 'lucide-react';
-import {
-  BASELINE_STRESS_CONFIG,
-  SCENARIO_PRESETS,
-  StressConfig,
-  StressModuleId,
-  StressRunSummary,
-} from '../../engine/stressEngine';
+import React, { useState } from 'react';
+import { StressConfig, StressRunSummary } from '../../engine/stressEngine';
 import { StressScenarioId } from '../../types/fidmas';
-import { StressTelemetryCharts } from '../charts/StressTelemetryCharts';
-import { SectionHeader } from '../common/ReportPrimitives';
+import { REPORT_META } from '../../data/fidmasData';
 
 interface Props {
   config: StressConfig;
@@ -28,874 +12,357 @@ interface Props {
   onTickSimulation: (tick: number) => void;
 }
 
-const MODULE_LABELS: Array<{ id: StressModuleId; title: string; ref: string }> = [
-  { id: 'tda_corridor', title: '1. TDA y Corredor Transfronterizo', ref: 'Págs. 3–5, 14' },
-  { id: 'actors_viability', title: '2. Actores y Viabilidad (5 Pasos)', ref: 'Págs. 6–8' },
-  { id: 'barriers_friction', title: '3. Brechas, Barreras y Fricción', ref: 'Págs. 9–10, 15' },
-  { id: 'poa_liquidity', title: '4. Presupuesto POA y Pipeline', ref: 'Págs. 1, 11, 15' },
-  { id: 'toc_meal_risks', title: '5. ToC, Indicadores MEAL y Riesgos', ref: 'Págs. 12–16' },
-  { id: 'cloudflare_edge', title: '6. Rendimiento Edge Cloudflare', ref: 'SRE / Edge' },
+type Op = 'ninguno' | 'reducir' | 'retrasar' | 'gasto' | 'extra' | 'demanda' | 'fx';
+interface Shock { op: Op; linea: string; cantidad: number; unidad: 'pct' | 'mxn'; inicio: number; duracion: number; permanente: boolean; }
+const shockVacio = (): Shock => ({ op: 'ninguno', linea: 'opf01', cantidad: 0, unidad: 'pct', inicio: 1, duracion: 12, permanente: true });
+
+const GASTO_ANUAL = 2150920;
+const GASTO_MES = GASTO_ANUAL / 12;
+const POA = [
+  { id: 'fadm', nombre: 'POA-FADM Administración', anual: 870000 },
+  { id: 'f04', nombre: 'POA-F04', anual: 459080 },
+  { id: 'f03', nombre: 'POA-F03', anual: 320000 },
+  { id: 'f01', nombre: 'POA-F01', anual: 288000 },
+  { id: 'f06', nombre: 'POA-F06', anual: 120000 },
+  { id: 'f07', nombre: 'POA-F07', anual: 36000 },
+  { id: 'f05', nombre: 'POA-F05', anual: 30000 },
+  { id: 'f02', nombre: 'POA-F02', anual: 27840 },
 ];
+const INGRESOS = [
+  { id: 'opf01', nombre: 'OP-F01 Open Society (solicitado/potencial, carta aún no enviada)', monto: 500000 },
+  { id: 'opf02', nombre: 'OP-F02 The Conservation, Food & Health Foundation USD 30,000 (solicitado/potencial, ciclo mayo–junio 2027, pago diciembre 2027, sin overhead)', monto: 525000 },
+  { id: 'opf03', nombre: 'OP-F03 Fondo Noruego (solicitado/potencial)', monto: 262500 },
+  { id: 'opf04', nombre: 'OP-F04 Front Line Defenders (solicitado/potencial)', monto: 153750 },
+  { id: 'opf05', nombre: 'OP-F05 FAU-LAC (solicitado/potencial)', monto: 140000 },
+  { id: 'inst', nombre: 'Fuente plan 2027 institucional (meta por conseguir)', monto: 1290000 },
+  { id: 'grandes', nombre: 'Fuente plan 2027 grandes donantes (meta por conseguir)', monto: 430000 },
+  { id: 'camp', nombre: 'Fuente plan 2027 campañas (meta por conseguir)', monto: 260000 },
+  { id: 'recurr', nombre: 'Fuente plan 2027 pequeños recurrentes (meta por conseguir)', monto: 170920 },
+];
+const ACTIVIDADES = [
+  { id: 'talleres', nombre: 'Talleres', meta: 4, unidadMeta: 'talleres', poa: 'f05' },
+  { id: 'informe', nombre: 'Informe / MEAL', meta: 1, unidadMeta: 'informe', poa: 'f02' },
+  { id: 'convenios', nombre: 'Directorio / convenios', meta: 2, unidadMeta: 'convenios', poa: 'f07' },
+  { id: 'paquetes', nombre: 'Paquetes', meta: 3, unidadMeta: 'paquetes', poa: 'f06' },
+  { id: 'amparos', nombre: 'Amparos', meta: 8, unidadMeta: 'amparos', poa: 'f04' },
+  { id: 'actas', nombre: 'Actas', meta: 15, unidadMeta: 'actas', poa: 'f03' },
+  { id: 'orientacion', nombre: 'Orientación y referencias', meta: 60, unidadMeta: 'orientaciones', poa: 'f01' },
+];
+const CAMPANAS = [
+  { id: 'voluntad', nombre: '«Mi voluntad, por escrito» feb–mar 2027', monto: 90000, mesOriginal: 3 },
+  { id: 'defensa', nombre: '«Defensa que llega a tiempo» may–jun 2027', monto: 90000, mesOriginal: 6 },
+  { id: 'nadie', nombre: '«Que nadie se quede fuera» sep–oct 2027', monto: 80000, mesOriginal: 10 },
+];
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const fmt = (n: number) => (Math.round(n) < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('es-MX');
+const fmt2 = (n: number) => '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const poaMes = (id: string) => (POA.find((p) => p.id === id)?.anual || 0) / 12;
+const poaAnual = (id: string) => POA.find((p) => p.id === id)?.anual || 0;
+const clampMes = (n: number) => Math.min(12, Math.max(1, Math.round(n || 1)));
 
-export const StressLabView: React.FC<Props> = ({
-  config,
-  summary,
-  onUpdateConfig,
-  onApplyPreset,
-  onResetBaseline,
-  onTickSimulation,
-}) => {
-  const [selectedModule, setSelectedModule] = useState<StressModuleId>('tda_corridor');
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [tickCount, setTickCount] = useState(0);
-  const [edgeStatusMsg, setEdgeStatusMsg] = useState<string | null>(null);
+const inputCls = 'mt-1 w-full rounded-xl border border-teal-100 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+const labelCls = 'block text-xs font-bold uppercase tracking-wider text-[#08416D] dark:text-teal-300';
 
-  useEffect(() => {
-    if (!isStreaming) return;
-    const timer = window.setInterval(() => {
-      setTickCount((prev) => {
-        const next = prev + 1;
-        onTickSimulation(next);
-        return next;
-      });
-    }, 850);
-    return () => window.clearInterval(timer);
-  }, [isStreaming, onTickSimulation]);
+export const StressLabView: React.FC<Props> = ({ onResetBaseline }) => {
+  const [shocks, setShocks] = useState<Shock[]>([shockVacio(), shockVacio()]);
+  const [recorte, setRecorte] = useState({ linea: 'fadm', pct: 0, inicio: 1 });
+  const [pausa, setPausa] = useState({ actividad: 'talleres', pct: 0, inicio: 1 });
+  const [campana, setCampana] = useState({ id: 'ninguna', activacion: 1 });
 
-  const toggleModule = (id: StressModuleId) => {
-    onUpdateConfig({
-      ...config,
-      activeModules: {
-        ...config.activeModules,
-        [id]: !config.activeModules[id],
-      },
-    });
-  };
-
-  const isolateSingleModule = (id: StressModuleId) => {
-    onUpdateConfig({
-      ...config,
-      activeModules: {
-        tda_corridor: id === 'tda_corridor',
-        actors_viability: id === 'actors_viability',
-        barriers_friction: id === 'barriers_friction',
-        poa_liquidity: id === 'poa_liquidity',
-        toc_meal_risks: id === 'toc_meal_risks',
-        cloudflare_edge: id === 'cloudflare_edge',
-      },
-    });
-    setSelectedModule(id);
-  };
-
-  const enableAllModules = () => {
-    onUpdateConfig({
-      ...config,
-      activeModules: {
-        tda_corridor: true,
-        actors_viability: true,
-        barriers_friction: true,
-        poa_liquidity: true,
-        toc_meal_risks: true,
-        cloudflare_edge: true,
-      },
-    });
-  };
-
-  const runEdgeWorkerProbe = async () => {
-    setEdgeStatusMsg('Ejecutando verificación en /api/stress...');
-    try {
-      const resp = await fetch('/api/stress', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Fidmas-Stress-Mode': 'isolated',
-        },
-        body: JSON.stringify({ config, tick: tickCount }),
-      });
-      if (resp.ok) {
-        const data = (await resp.json()) as { executionMode?: string; p95Ms?: number };
-        setEdgeStatusMsg(
-          `Respuesta de Edge Worker recibida (${data.executionMode ?? 'Cloudflare Edge'}, p95 ${data.p95Ms ?? summary.p95Ms} ms). Cero PII transmitido.`
-        );
-        return;
-      }
-      setEdgeStatusMsg(
-        'Endpoint /api/stress no activo en servidor local Vite; ejecutado con motor determinista local idéntico al Worker.'
-      );
-    } catch {
-      setEdgeStatusMsg(
-        'Ejecutado con motor determinista local idéntico al Worker (despliega en Cloudflare Pages para endpoint /api/stress remoto).'
-      );
+  const setShock = (i: number, patch: Partial<Shock>) => setShocks((prev) => prev.map((s, j) => {
+    if (j !== i) return s;
+    const next = { ...s, ...patch };
+    if (patch.op) {
+      if (patch.op === 'reducir' || patch.op === 'retrasar') next.linea = 'opf01';
+      if (patch.op === 'fx') { next.linea = 'opf02'; next.cantidad = 17.5; }
+      if (patch.op === 'gasto' || patch.op === 'extra') next.linea = 'fadm';
+      if (patch.op === 'demanda') next.linea = 'orientacion';
+      if (patch.op !== 'fx' && s.op === 'fx') next.cantidad = 0;
     }
+    next.inicio = clampMes(next.inicio);
+    next.duracion = Math.min(12, Math.max(1, Math.round(next.duracion || 1)));
+    return next;
+  }));
+
+  const reset = () => {
+    setShocks([shockVacio(), shockVacio()]);
+    setRecorte({ linea: 'fadm', pct: 0, inicio: 1 });
+    setPausa({ actividad: 'talleres', pct: 0, inicio: 1 });
+    setCampana({ id: 'ninguna', activacion: 1 });
+    onResetBaseline();
   };
 
-  const exportCsvSummary = () => {
-    const rows = [
-      ['Metrica', 'Valor', 'Referencia'],
-      ['Estado operativo', summary.serviceOperationalState, 'Regla de viabilidad p.8'],
-      ['Rutas viables (%)', `${summary.viableRoutesPct}%`, 'Corredor TDA p.4'],
-      ['Tipo de cambio simulado', config.fxRateMxnPerUsd.toFixed(2), 'Supuesto base 17.50'],
-      ['Tasa de friccion (%)', `${summary.frictionRatePct}%`, 'MEAL p.15'],
-      ['Semaforo friccion', summary.frictionSemaphore, '5-10% prev / >10% crit'],
-      ['Brecha financiera (MXN)', `${summary.fundingGapMxn}`, 'POA p.11 / p.15'],
-      ['Latencia Edge p50 (ms)', `${summary.p50Ms}`, 'Cloudflare Edge'],
-      ['Latencia Edge p95 (ms)', `${summary.p95Ms}`, 'Cloudflare Edge'],
-      ['Latencia Edge p99 (ms)', `${summary.p99Ms}`, 'Cloudflare Edge'],
-      ['Throughput (ev/s)', `${summary.eventsPerSec}`, 'Cloudflare Edge'],
-    ];
-    const csv = rows.map((r) => r.map((v) => `"${v}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fidmas-stress-run-${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const ingresoAntes = Array(13).fill(0);
+  const ingresoDespues = Array(13).fill(0);
+  const gastoAntes = Array(13).fill(GASTO_MES);
+  const gastoDespues = Array(13).fill(GASTO_MES);
+  const notas: string[] = [];
+
+  const lineasIngreso = Array.from(new Set(shocks.filter((s) => s.op === 'reducir' || s.op === 'retrasar' || s.op === 'fx').map((s) => s.linea)));
+  lineasIngreso.forEach((id) => {
+    const linea = INGRESOS.find((x) => x.id === id);
+    if (!linea) return;
+    const relacionados = shocks.filter((s) => s.linea === id && (s.op === 'reducir' || s.op === 'retrasar' || s.op === 'fx'));
+    const mesAntes = Math.min(...relacionados.map((s) => s.inicio));
+    ingresoAntes[mesAntes] += linea.monto;
+    let monto = linea.monto;
+    let mesDespues = mesAntes;
+    relacionados.forEach((s) => {
+      if (s.op === 'reducir') monto = s.unidad === 'pct' ? monto * (1 - Math.min(100, Math.max(0, s.cantidad)) / 100) : Math.max(0, monto - Math.max(0, s.cantidad));
+      if (s.op === 'retrasar') mesDespues += Math.max(0, Math.round(s.cantidad));
+      if (s.op === 'fx') monto = 30000 * Math.max(0, s.cantidad);
+    });
+    if (mesDespues <= 12) ingresoDespues[mesDespues] += monto;
+    else notas.push(linea.nombre.split(' (')[0] + ': el desembolso retrasado cae fuera del horizonte de 12 meses y no entra como caja en 2027.');
+  });
+
+  shocks.forEach((s) => {
+    const fin = s.permanente ? 12 : Math.min(12, s.inicio + s.duracion - 1);
+    if (s.op === 'gasto') {
+      const extraMes = s.unidad === 'pct' ? poaMes(s.linea) * Math.max(0, s.cantidad) / 100 : Math.max(0, s.cantidad);
+      for (let m = s.inicio; m <= fin; m++) gastoDespues[m] += extraMes;
+    }
+    if (s.op === 'extra') gastoDespues[s.inicio] += Math.max(0, s.cantidad);
+    if (s.op === 'demanda') {
+      const act = ACTIVIDADES.find((a) => a.id === s.linea);
+      if (act) for (let m = s.inicio; m <= fin; m++) gastoDespues[m] += poaMes(act.poa) * Math.max(0, s.cantidad) / 100;
+    }
+  });
+
+  const liberadoRecorteMes = poaMes(recorte.linea) * Math.min(100, Math.max(0, recorte.pct)) / 100;
+  if (recorte.pct > 0) for (let m = clampMes(recorte.inicio); m <= 12; m++) gastoDespues[m] -= liberadoRecorteMes;
+  const actPausa = ACTIVIDADES.find((a) => a.id === pausa.actividad) || ACTIVIDADES[0];
+  const liberadoPausaMes = poaMes(actPausa.poa) * Math.min(100, Math.max(0, pausa.pct)) / 100;
+  if (pausa.pct > 0) for (let m = clampMes(pausa.inicio); m <= 12; m++) gastoDespues[m] -= liberadoPausaMes;
+  const metaPausaPerdida = actPausa.meta * Math.min(100, Math.max(0, pausa.pct)) / 100 * (13 - clampMes(pausa.inicio)) / 12;
+
+  const camp = CAMPANAS.find((c) => c.id === campana.id);
+  const mesCampanaDespues = clampMes(campana.activacion) + 2;
+  if (camp) {
+    ingresoAntes[camp.mesOriginal] += camp.monto;
+    if (mesCampanaDespues <= 12) ingresoDespues[mesCampanaDespues] += camp.monto;
+    else notas.push('La campaña acelerada entraría fuera del horizonte de 12 meses y no suma caja en 2027.');
+  }
+
+  const filas = MESES.map((nombre, i) => {
+    const m = i + 1;
+    return { mes: m, nombre, flujoAntes: ingresoAntes[m] - gastoAntes[m], flujoDespues: ingresoDespues[m] - gastoDespues[m] };
+  });
+  let acumAntes = 0; let acumDespues = 0;
+  const filasSaldo = filas.map((f) => { acumAntes += f.flujoAntes; acumDespues += f.flujoDespues; return { ...f, saldoAntes: acumAntes, saldoDespues: acumDespues }; });
+  const mesCritico = (clave: 'saldoAntes' | 'saldoDespues') => { const f = filasSaldo.find((x) => x[clave] < 0); return f ? f.mes : null; };
+  const criticoAntes = mesCritico('saldoAntes');
+  const criticoDespues = mesCritico('saldoDespues');
+  const brecha = (clave: 'saldoAntes' | 'saldoDespues') => Math.max(0, -Math.min(...filasSaldo.map((f) => f[clave])));
+  const brechaAntes = brecha('saldoAntes');
+  const brechaDespues = brecha('saldoDespues');
+  const brechaNueva = brechaDespues - brechaAntes;
+  const semaforo = brechaDespues === 0 ? { texto: 'VERDE', cls: 'bg-emerald-600' } : (criticoDespues === 1 || brechaNueva > GASTO_ANUAL * 0.25) ? { texto: 'ROJO', cls: 'bg-red-600' } : { texto: 'AMARILLO', cls: 'bg-amber-500' };
+
+  let faltante = brechaDespues;
+  const ordenRecorte = [...ACTIVIDADES.map((a) => ({ nombre: a.nombre, meta: a.meta, unidadMeta: a.unidadMeta, costoAnual: poaAnual(a.poa) })), { nombre: 'Administración (POA-FADM, al final)', meta: 0, unidadMeta: '', costoAnual: poaAnual('fadm') }].map((a) => {
+    const recorteNecesario = Math.min(a.costoAnual, Math.max(0, faltante));
+    faltante -= recorteNecesario;
+    const metaPerdida = a.costoAnual > 0 ? a.meta * recorteNecesario / a.costoAnual : 0;
+    return { ...a, recorteNecesario, metaPerdida };
+  });
+
+  const resumenChoque = (s: Shock, i: number) => {
+    if (s.op === 'ninguno') return 'Choque ' + (i + 1) + ': inactivo (cero).';
+    const nombreLinea = (INGRESOS.find((x) => x.id === s.linea)?.nombre || POA.find((x) => x.id === s.linea)?.nombre || ACTIVIDADES.find((x) => x.id === s.linea)?.nombre || s.linea).split(' (')[0];
+    const dur = (s.op === 'gasto' || s.op === 'demanda') ? (s.permanente ? ', permanente en el horizonte' : ', duración ' + s.duracion + ' meses') : '';
+    if (s.op === 'fx') return 'Choque ' + (i + 1) + ': tipo de cambio OP-F02, antes USD 30,000 a 17.50 = ' + fmt(525000) + ', después a ' + s.cantidad + ' = ' + fmt(30000 * s.cantidad) + ', mes ' + s.inicio + '.';
+    if (s.op === 'retrasar') return 'Choque ' + (i + 1) + ': retrasar ' + nombreLinea + ' ' + s.cantidad + ' meses desde el mes ' + s.inicio + '.';
+    const cant = s.op === 'extra' ? fmt(s.cantidad) : s.op === 'demanda' ? s.cantidad + '%' : s.unidad === 'pct' ? s.cantidad + '%' : fmt(s.cantidad);
+    return 'Choque ' + (i + 1) + ': ' + s.op + ' ' + nombreLinea + ' en ' + cant + ' desde el mes ' + s.inicio + dur + '.';
+  };
+
+  const opcionesLinea = (s: Shock) => {
+    if (s.op === 'reducir' || s.op === 'retrasar') return INGRESOS.map((x) => <option key={x.id} value={x.id}>{x.nombre} — {fmt(x.monto)}</option>);
+    if (s.op === 'fx') return <option value="opf02">OP-F02 The Conservation, Food & Health Foundation — USD 30,000</option>;
+    if (s.op === 'demanda') return ACTIVIDADES.map((a) => <option key={a.id} value={a.id}>{a.nombre} — meta Año 1: {a.meta} {a.unidadMeta}</option>);
+    return POA.map((p) => <option key={p.id} value={p.id}>{p.nombre} — {fmt(p.anual)}/año</option>);
   };
 
   return (
-    <div className="space-y-8">
-      <SectionHeader
-        kicker="Ingeniería de Confiabilidad (SRE) · Motor Modular"
-        title="Laboratorio de Pruebas de Estrés — las 6 partes del PDF"
-        subtitle="Somete a carga y choque de supuestos cada bloque del diagnóstico de forma aislada o combinada, manteniendo las reglas de rigor de la Entrega 2 y cero exposición de datos personales."
-      />
+    <div className="space-y-4">
+      <section className="rounded-2xl bg-gradient-to-br from-[#0D8A82] to-[#08416D] p-5 text-white shadow-sm">
+        <p className="text-xs font-bold uppercase tracking-wider text-teal-100">Laboratorio de Estrés · Consola configurable</p>
+        <h2 className="mt-1 text-2xl font-bold">Prueba de estrés configurable — Año 1, 2027</h2>
+        <p className="mt-2 text-sm leading-relaxed">Horizonte: 12 meses del Año 1, 2027. Escenario del plan: gasto anual {fmt(GASTO_ANUAL)} con supuesto declarado «gasto uniforme mensual» = {fmt2(GASTO_MES)}/mes. Con financiamiento confirmado de $0, el mes crítico base puede ser el mes 1; no se maquilla.</p>
+      </section>
 
-      {/* Top Action & Preset Toolbar */}
-      <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {(Object.keys(SCENARIO_PRESETS) as StressScenarioId[]).map((presetId) => (
-            <button
-              key={presetId}
-              type="button"
-              onClick={() => onApplyPreset(presetId)}
-              className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#0D8A82] text-slate-700 dark:text-slate-200 bg-[#F4F8FA] dark:bg-[#09131C] transition-colors whitespace-nowrap"
-            >
-              {SCENARIO_PRESETS[presetId].label}
-            </button>
+      <section className="rounded-2xl border border-teal-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Base declarada (datos reales)</h3>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <article className="rounded-2xl bg-[#E6F4F1] p-4 dark:bg-slate-800">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#0D8A82] dark:text-teal-300">Gasto del plan por líneas POA</h4>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700 dark:text-slate-200">
+              {POA.map((p) => <li key={p.id}>{p.nombre}: {fmt(p.anual)}/año ({fmt2(p.anual / 12)}/mes)</li>)}
+            </ul>
+            <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">Metas Año 1: 60 orientaciones, 15 actas, 8 amparos, 3 paquetes, 2 convenios, 4 talleres, 1 informe.</p>
+          </article>
+          <article className="rounded-2xl bg-[#E4F2F8] p-4 dark:bg-slate-800">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#08416D] dark:text-teal-300">Financiamiento y estados del dinero</h4>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700 dark:text-slate-200">
+              <li>Financiamiento confirmado hoy: {fmt(REPORT_META.confirmedTodayMxn)}; recibido: $0; ejercido: $0.</li>
+              <li>Solicitado/potencial no es caja. Pipeline activo {fmt(REPORT_META.pipelineActiveMxn)}, ponderado {fmt(REPORT_META.pipelineWeightedMxn)}, tope {REPORT_META.donorCapRulePct}% por financiador, tipo de cambio de planeación {REPORT_META.fxAssumption.toFixed(2)} MXN/USD.</li>
+              <li>Solicitado, aprobado, confirmado, recibido y ejercido son estados distintos; restringido y no restringido también.</li>
+              <li>Un choque sobre dinero solicitado o confirmado no recibido no se trata como caja que ya estaba.</li>
+              <li>Modelo de ingreso: cada financiador/fuente seleccionada se modela como desembolso potencial único en el mes que elija la persona usuaria; antes del choque entra completo en ese mes y después entra reducido o retrasado. No se inventan fechas de desembolso: el mes lo pone el control.</li>
+              <li>Aumentar demanda en % aumenta proporcionalmente el costo mensual de la actividad elegida durante la duración (supuesto declarado; cada actividad se costea con su línea POA asociada).</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-teal-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">Choques (parten en cero, combinables)</h3>
+          <div className="flex gap-2">
+            {shocks.length < 3 && <button type="button" onClick={() => setShocks((p) => [...p, shockVacio()])} className="rounded-full bg-[#0D8A82] px-4 py-2 text-sm font-bold text-white">Agregar tercer choque</button>}
+            <button type="button" onClick={reset} className="rounded-full bg-[#08416D] px-4 py-2 text-sm font-bold text-white">Reset: choques y palancas a cero</button>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          {shocks.map((s, i) => (
+            <article key={i} className="rounded-2xl bg-gradient-to-br from-[#E6F4F1] to-[#E4F2F8] p-4 dark:from-slate-800 dark:to-slate-800">
+              <h4 className="font-bold text-slate-900 dark:text-white">Choque {i + 1}</h4>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className={labelCls}>Operación
+                  <select aria-label={'Operación choque ' + (i + 1)} className={inputCls} value={s.op} onChange={(e) => setShock(i, { op: e.target.value as Op })}>
+                    <option value="ninguno">Sin choque (inactivo)</option>
+                    <option value="reducir">Reducir / eliminar ingreso o financiador</option>
+                    <option value="retrasar">Retrasar ingreso N meses</option>
+                    <option value="gasto">Aumentar rubro de gasto</option>
+                    <option value="extra">Gasto extraordinario único en un mes</option>
+                    <option value="demanda">Aumentar demanda de beneficiarios/casos</option>
+                    <option value="fx">Mover tipo de cambio para OP-F02 en USD</option>
+                  </select>
+                </label>
+                <label className={labelCls}>Línea a la que pega
+                  <select aria-label={'Línea choque ' + (i + 1)} className={inputCls} value={s.linea} onChange={(e) => setShock(i, { linea: e.target.value })}>{opcionesLinea(s)}</select>
+                </label>
+                <label className={labelCls}>{s.op === 'retrasar' ? 'Cuánto: meses de retraso' : s.op === 'fx' ? 'Cuánto: nueva tasa MXN/USD' : s.op === 'extra' ? 'Cuánto: monto único en pesos' : 'Cuánto'}
+                  <input aria-label={'Cantidad choque ' + (i + 1)} className={inputCls} type="number" min="0" step={s.op === 'fx' ? '0.01' : '1'} value={s.cantidad} onChange={(e) => setShock(i, { cantidad: parseFloat(e.target.value) || 0 })} />
+                </label>
+                {(s.op === 'reducir' || s.op === 'gasto') && (
+                  <label className={labelCls}>Unidad
+                    <select aria-label={'Unidad choque ' + (i + 1)} className={inputCls} value={s.unidad} onChange={(e) => setShock(i, { unidad: e.target.value as 'pct' | 'mxn' })}>
+                      <option value="pct">% </option>
+                      <option value="mxn">{s.op === 'gasto' ? 'Pesos por mes' : 'Pesos'}</option>
+                    </select>
+                  </label>
+                )}
+                <label className={labelCls}>Mes de inicio (1–12)
+                  <input aria-label={'Mes de inicio choque ' + (i + 1)} className={inputCls} type="number" min="1" max="12" value={s.inicio} onChange={(e) => setShock(i, { inicio: parseInt(e.target.value) || 1 })} />
+                </label>
+                {(s.op === 'gasto' || s.op === 'demanda') ? (
+                  <div>
+                    <label className={labelCls}>Duración en meses
+                      <input aria-label={'Duración choque ' + (i + 1)} className={inputCls} type="number" min="1" max="12" value={s.duracion} disabled={s.permanente} onChange={(e) => setShock(i, { duracion: parseInt(e.target.value) || 1 })} />
+                    </label>
+                    <label className="mt-2 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                      <input type="checkbox" checked={s.permanente} onChange={(e) => setShock(i, { permanente: e.target.checked })} /> Permanente en el horizonte
+                    </label>
+                  </div>
+                ) : <p className="text-sm text-slate-600 dark:text-slate-300">Duración: no aplica, es un desembolso o gasto único en el mes elegido.</p>}
+              </div>
+              {s.op === 'fx' && <p className="mt-3 text-sm font-bold text-[#08416D] dark:text-teal-200">OP-F02 USD 30,000: antes a 17.50 = {fmt(525000)}; después a {s.cantidad} = {fmt(30000 * s.cantidad)}.</p>}
+            </article>
           ))}
         </div>
+      </section>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsStreaming((s) => !s)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-              isStreaming
-                ? 'bg-[#D97706] text-white hover:bg-[#B45309]'
-                : 'bg-[#0D8A82] text-white hover:bg-[#0A7069]'
-            }`}
-          >
-            {isStreaming ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {isStreaming ? 'Pausar ráfaga' : 'Iniciar ráfaga en vivo'}
-          </button>
-
-          <button
-            type="button"
-            onClick={runEdgeWorkerProbe}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-[#08416D] text-[#08416D] dark:border-[#6EC1E4] dark:text-[#6EC1E4] hover:bg-[#08416D]/5 transition-colors whitespace-nowrap"
-          >
-            <Server className="w-3.5 h-3.5" />
-            Probar Edge Worker
-          </button>
-
-          <button
-            type="button"
-            onClick={exportCsvSummary}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Exportar CSV
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsStreaming(false);
-              setEdgeStatusMsg(null);
-              onResetBaseline();
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#08416D] text-white hover:bg-[#063254] transition-colors whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Restablecer a datos base del PDF
-          </button>
+      <section className="rounded-2xl border border-teal-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Palancas de respuesta (en vivo, sin inventar dinero)</h3>
+        <div className="mt-4 grid gap-3 lg:grid-cols-3">
+          <article className="rounded-2xl bg-[#E4F2F8] p-4 dark:bg-slate-800">
+            <h4 className="font-bold text-slate-900 dark:text-white">Recortar un rubro POA</h4>
+            <label className={labelCls + ' mt-3'}>Rubro
+              <select aria-label="Rubro POA a recortar" className={inputCls} value={recorte.linea} onChange={(e) => setRecorte({ ...recorte, linea: e.target.value })}>{POA.map((p) => <option key={p.id} value={p.id}>{p.nombre} — {fmt(p.anual)}/año</option>)}</select>
+            </label>
+            <label className={labelCls + ' mt-3'}>Recorte %
+              <input aria-label="Porcentaje de recorte POA" className={inputCls} type="number" min="0" max="100" value={recorte.pct} onChange={(e) => setRecorte({ ...recorte, pct: parseFloat(e.target.value) || 0 })} />
+            </label>
+            <label className={labelCls + ' mt-3'}>Desde el mes
+              <input aria-label="Mes de inicio del recorte" className={inputCls} type="number" min="1" max="12" value={recorte.inicio} onChange={(e) => setRecorte({ ...recorte, inicio: clampMes(parseInt(e.target.value) || 1) })} />
+            </label>
+            <p className="mt-3 text-sm text-slate-700 dark:text-slate-200">Dinero liberado: {fmt(liberadoRecorteMes)}/mes desde el mes {clampMes(recorte.inicio)}.</p>
+          </article>
+          <article className="rounded-2xl bg-[#E6F4F1] p-4 dark:bg-slate-800">
+            <h4 className="font-bold text-slate-900 dark:text-white">Pausar / reducir una actividad</h4>
+            <label className={labelCls + ' mt-3'}>Actividad
+              <select aria-label="Actividad a pausar" className={inputCls} value={pausa.actividad} onChange={(e) => setPausa({ ...pausa, actividad: e.target.value })}>{ACTIVIDADES.map((a) => <option key={a.id} value={a.id}>{a.nombre} — meta {a.meta} {a.unidadMeta}</option>)}</select>
+            </label>
+            <label className={labelCls + ' mt-3'}>Reducción %
+              <input aria-label="Porcentaje de pausa de actividad" className={inputCls} type="number" min="0" max="100" value={pausa.pct} onChange={(e) => setPausa({ ...pausa, pct: parseFloat(e.target.value) || 0 })} />
+            </label>
+            <label className={labelCls + ' mt-3'}>Desde el mes
+              <input aria-label="Mes de inicio de la pausa" className={inputCls} type="number" min="1" max="12" value={pausa.inicio} onChange={(e) => setPausa({ ...pausa, inicio: clampMes(parseInt(e.target.value) || 1) })} />
+            </label>
+            <p className="mt-3 text-sm text-slate-700 dark:text-slate-200">Dinero liberado: {fmt(liberadoPausaMes)}/mes desde el mes {clampMes(pausa.inicio)}. Meta que se pierde: {metaPausaPerdida.toFixed(1)} {actPausa.unidadMeta}.</p>
+          </article>
+          <article className="rounded-2xl bg-gradient-to-br from-[#0D8A82] to-[#08416D] p-4 text-white">
+            <h4 className="font-bold">Acelerar una campaña ya prevista</h4>
+            <label className="mt-3 block text-xs font-bold uppercase tracking-wider text-teal-100">Campaña del plan 2027
+              <select aria-label="Campaña a acelerar" className={inputCls} value={campana.id} onChange={(e) => setCampana({ ...campana, id: e.target.value })}>
+                <option value="ninguna">Ninguna</option>
+                {CAMPANAS.map((c) => <option key={c.id} value={c.id}>{c.nombre} — {fmt(c.monto)}</option>)}
+              </select>
+            </label>
+            <label className="mt-3 block text-xs font-bold uppercase tracking-wider text-teal-100">Mes de activación
+              <input aria-label="Mes de activación de la campaña" className={inputCls} type="number" min="1" max="12" value={campana.activacion} onChange={(e) => setCampana({ ...campana, activacion: clampMes(parseInt(e.target.value) || 1) })} />
+            </label>
+            <p className="mt-3 text-sm leading-relaxed">Tiempo de procuración: entra 2 meses después de activarla{camp ? ' (mes ' + mesCampanaDespues + '; en el antes entraba en su ventana original, mes ' + camp.mesOriginal + ')' : ''}. Costo declarado: consume la meta de esa campaña y no crea ingreso nuevo por encima del plan; solo adelanta una meta ya prevista.</p>
+            <p className="mt-3 rounded-xl bg-white/15 p-3 text-sm font-bold">Reserva: no disponible, no consta una reserva real en los datos. No se usa en los cálculos.</p>
+          </article>
         </div>
-      </div>
+      </section>
 
-      {edgeStatusMsg && (
-        <div className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1C28] rounded-lg px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300">
-          {edgeStatusMsg}
+      <section className="rounded-2xl border border-teal-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">Resultado antes / después</h3>
+          <span className={'rounded-full px-4 py-2 text-sm font-bold text-white ' + semaforo.cls}>Semáforo: {semaforo.texto}</span>
         </div>
-      )}
-
-      {/* Real-time KPI Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-        <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Viabilidad operativa</p>
-          <p className="font-mono-tabular text-sm font-semibold text-[#08416D] dark:text-[#6EC1E4] mt-1">
-            {summary.viabilityConditionsMet}/4 condiciones
-          </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-            {summary.serviceOperationalState}
-          </p>
+        <div className="mt-3 rounded-2xl bg-[#E6F4F1] p-4 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <p className="font-bold">Parámetros de esta corrida (siempre visibles junto al resultado):</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {shocks.map((s, i) => <li key={i}>{resumenChoque(s, i)}</li>)}
+            <li>Palancas: recorte POA {recorte.pct}% desde el mes {clampMes(recorte.inicio)} ({fmt(liberadoRecorteMes)}/mes); pausa de {actPausa.nombre} {pausa.pct}% desde el mes {clampMes(pausa.inicio)} ({fmt(liberadoPausaMes)}/mes, meta perdida {metaPausaPerdida.toFixed(1)} {actPausa.unidadMeta}); campaña {camp ? camp.nombre + ' activada en el mes ' + clampMes(campana.activacion) + ', entra en el mes ' + mesCampanaDespues : 'ninguna'}.</li>
+            {notas.map((n, i) => <li key={'n' + i}>{n}</li>)}
+          </ul>
+          <p className="mt-2">Definición de brecha usada en toda la consola: déficit acumulado máximo del horizonte, es decir, el saldo acumulado más negativo en valor absoluto. Mes crítico: primer mes con saldo acumulado negativo. Semáforo: verde solo si el saldo nunca es negativo; amarillo si hay brecha pero el mes crítico no es inmediato; rojo si el mes crítico es el mes 1 o la brecha nueva supera 25% del gasto anual.</p>
         </div>
-
-        <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Tasa de fricción</p>
-          <p className="font-mono-tabular text-lg font-semibold text-slate-900 dark:text-white mt-1">
-            {summary.frictionRatePct}%
-          </p>
-          <p className="text-[11px] text-[#0D8A82] dark:text-[#5EEAD4] mt-1">
-            {summary.frictionSemaphore}
-          </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <article className="rounded-2xl bg-[#E4F2F8] p-4 dark:bg-slate-800"><h4 className="text-xs font-bold uppercase tracking-wider text-[#08416D] dark:text-teal-300">Mes crítico antes</h4><p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">{criticoAntes ? 'Mes ' + criticoAntes : 'Sin mes crítico en el horizonte'}</p></article>
+          <article className="rounded-2xl bg-[#E6F4F1] p-4 dark:bg-slate-800"><h4 className="text-xs font-bold uppercase tracking-wider text-[#0D8A82] dark:text-teal-300">Mes crítico después</h4><p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">{criticoDespues ? 'Mes ' + criticoDespues : 'Sin mes crítico en el horizonte'}</p></article>
+          <article className="rounded-2xl bg-gradient-to-br from-[#0D8A82] to-[#08416D] p-4 text-white"><h4 className="text-xs font-bold uppercase tracking-wider text-teal-100">Brecha nueva generada por los choques</h4><p className="mt-1 text-xl font-bold">{fmt(brechaNueva)}</p><p className="text-sm">Brecha antes {fmt(brechaAntes)} · Brecha después {fmt(brechaDespues)}</p></article>
         </div>
-
-        <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Rutas transfronterizas</p>
-          <p className="font-mono-tabular text-lg font-semibold text-slate-900 dark:text-white mt-1">
-            {summary.viableRoutesPct}%
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            T.C. {config.fxRateMxnPerUsd.toFixed(2)} ({summary.fxDeviationPct >= 0 ? '+' : ''}
-            {summary.fxDeviationPct}%)
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Brecha POA anual</p>
-          <p className="font-mono-tabular text-lg font-semibold text-slate-900 dark:text-white mt-1">
-            ${(summary.fundingGapMxn / 1000000).toFixed(2)}M
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Tope 35%: {summary.donorCapViolated ? 'EXCEDIDO' : 'Cumplido'}
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Latencia Edge p95 / p99</p>
-          <p className="font-mono-tabular text-lg font-semibold text-slate-900 dark:text-white mt-1">
-            {summary.p95Ms} / {summary.p99Ms} ms
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            p50: {summary.p50Ms} ms · Mem {summary.estimatedMemoryMb} MB
-          </p>
-        </div>
-
-        <div className="bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Throughput / Error</p>
-          <p className="font-mono-tabular text-lg font-semibold text-slate-900 dark:text-white mt-1">
-            {summary.eventsPerSec} ev/s
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Error: {summary.errorRatePct}% · Alertas: {summary.alerts.length}
-          </p>
-        </div>
-      </div>
-
-      {/* Real-time Telemetry Charts */}
-      <StressTelemetryCharts series={summary.series} />
-
-      {/* Modular Stress Selector + Parameter Controls */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: 6 PDF Modules */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
-            <h3 className="text-sm font-semibold text-[#08416D] dark:text-slate-100">
-              Módulos de prueba (aislar o combinar)
-            </h3>
-            <button
-              type="button"
-              onClick={enableAllModules}
-              className="text-xs font-medium text-[#0D8A82] dark:text-[#5EEAD4] hover:underline whitespace-nowrap"
-            >
-              Activar todos
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            {MODULE_LABELS.map((mod) => {
-              const enabled = config.activeModules[mod.id];
-              const isSelected = selectedModule === mod.id;
-              return (
-                <div
-                  key={mod.id}
-                  className={`p-3 rounded-lg border transition-colors ${
-                    isSelected
-                      ? 'border-[#08416D] dark:border-[#5EEAD4] bg-[#F4F8FA] dark:bg-[#09131C]'
-                      : 'border-slate-200 dark:border-slate-800'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedModule(mod.id)}
-                      className="text-left flex-1 min-w-0"
-                    >
-                      <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                        {mod.title}
-                      </span>
-                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                        {mod.ref}
-                      </span>
-                    </button>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => isolateSingleModule(mod.id)}
-                        className="px-2 py-1 text-[10px] font-medium rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      >
-                        Aislar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleModule(mod.id)}
-                        className={`px-2 py-1 text-[10px] font-mono-tabular font-semibold rounded ${
-                          enabled
-                            ? 'bg-[#0D8A82] text-white'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                        }`}
-                      >
-                        {enabled ? 'ON' : 'OFF'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Right: Active Module Parameter Sliders */}
-        <div className="lg:col-span-8 bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-            <h3 className="font-display text-lg font-semibold text-[#08416D] dark:text-slate-100">
-              {MODULE_LABELS.find((m) => m.id === selectedModule)?.title}
-            </h3>
-            <span className="font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
-              Carga global: {config.loadMultiplier}x
-            </span>
-          </div>
-
-          {selectedModule === 'tda_corridor' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs">
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Tipo de cambio MXN/USD (base PDF: 17.50)</span>
-                  <span className="font-mono-tabular font-semibold">{config.fxRateMxnPerUsd.toFixed(2)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={15}
-                  max={25}
-                  step={0.1}
-                  value={config.fxRateMxnPerUsd}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, fxRateMxnPerUsd: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Retraso resolución SCJN 98/2026 (meses)</span>
-                  <span className="font-mono-tabular font-semibold">{config.scjnDelayMonths} m</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={24}
-                  step={1}
-                  value={config.scjnDelayMonths}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, scjnDelayMonths: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block sm:col-span-2">
-                <div className="flex justify-between">
-                  <span>Restricción normativa / cupo en destinos CO, CH, NL (%)</span>
-                  <span className="font-mono-tabular font-semibold">{config.destinationRestrictionPct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={80}
-                  step={2}
-                  value={config.destinationRestrictionPct}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, destinationRestrictionPct: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#0D8A82]"
-                />
-              </label>
-
-              <div className="sm:col-span-2 p-3.5 rounded-lg bg-[#F4F8FA] dark:bg-[#09131C] border border-slate-200 dark:border-slate-800">
-                Costo ajustado de los 3 paquetes POA-F04:{' '}
-                <strong className="font-mono-tabular text-[#08416D] dark:text-[#6EC1E4]">
-                  ${summary.packageCostAdjustedMxn.toLocaleString('es-MX')} MXN
-                </strong>{' '}
-                (base PDF: $459,080 MXN).
-              </div>
-            </div>
-          )}
-
-          {selectedModule === 'actors_viability' && (
-            <div className="space-y-4 text-xs">
-              <p className="text-slate-600 dark:text-slate-300">
-                Regla de viabilidad (Pág. 8): si cae cualquiera de las 4 condiciones, el servicio pasa automáticamente a <strong>En fase de diseño</strong>.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  { key: 'specialistAvailable', label: 'Especialista disponible' },
-                  { key: 'fundsConfirmed', label: 'Fondos confirmados (> $0)' },
-                  { key: 'protocolApproved', label: 'Protocolo jurídico aprobado' },
-                  { key: 'responsibleAndAlternate', label: 'Responsable + suplente activos' },
-                ].map((item) => {
-                  const k = item.key as keyof Pick<
-                    StressConfig,
-                    | 'specialistAvailable'
-                    | 'fundsConfirmed'
-                    | 'protocolApproved'
-                    | 'responsibleAndAlternate'
-                  >;
-                  const checked = config[k];
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() =>
-                        onUpdateConfig({
-                          ...config,
-                          [k]: !checked,
-                          confirmedFundingMxn:
-                            k === 'fundsConfirmed' && !checked && config.confirmedFundingMxn === 0
-                              ? 500000
-                              : k === 'fundsConfirmed' && checked
-                              ? 0
-                              : config.confirmedFundingMxn,
-                        })
-                      }
-                      className={`p-3 rounded-lg border text-left font-medium ${
-                        checked
-                          ? 'border-[#0D8A82] bg-[#EAF4F6] dark:bg-[#0B2230] text-slate-900 dark:text-slate-100'
-                          : 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
-                      }`}
-                    >
-                      {checked ? '✓ ' : '✕ '}
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <label className="space-y-1.5 block pt-2">
-                <div className="flex justify-between">
-                  <span>Convenios marco Nivel 2 activos (hoy: 0 · meta POA: 2)</span>
-                  <span className="font-mono-tabular font-semibold">{config.n2AgreementsActive} / 2</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={4}
-                  step={1}
-                  value={config.n2AgreementsActive}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, n2AgreementsActive: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-            </div>
-          )}
-
-          {selectedModule === 'barriers_friction' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs">
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Oleada de solicitudes deciles I–IV (multiplicador)</span>
-                  <span className="font-mono-tabular font-semibold">{config.decilesSurgeMultiplier}x</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={10}
-                  step={1}
-                  value={config.decilesSurgeMultiplier}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, decilesSurgeMultiplier: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Confusión informativa inicial (%)</span>
-                  <span className="font-mono-tabular font-semibold">{config.informationalConfusionPct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={80}
-                  step={2}
-                  value={config.informationalConfusionPct}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, informationalConfusionPct: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#0D8A82]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block sm:col-span-2">
-                <div className="flex justify-between">
-                  <span>Referencias sin seguimiento / no concretadas (%)</span>
-                  <span className="font-mono-tabular font-semibold">{config.unfollowedReferralsPct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={60}
-                  step={1}
-                  value={config.unfollowedReferralsPct}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, unfollowedReferralsPct: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#D97706]"
-                />
-              </label>
-
-              <div className="sm:col-span-2 p-3.5 rounded-lg bg-[#F4F8FA] dark:bg-[#09131C] border border-slate-200 dark:border-slate-800">
-                Cola estimada de quejas por vía independiente:{' '}
-                <strong className="font-mono-tabular">{summary.complaintQueueSize} casos</strong>. La barrera penal (Art. 312 CPF / 166 Bis 21 LGS) permanece inamovible directamente por FIDMAS.
-              </div>
-            </div>
-          )}
-
-          {selectedModule === 'poa_liquidity' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs">
-              <label className="space-y-1.5 block sm:col-span-2">
-                <div className="flex justify-between">
-                  <span>Financiamiento confirmado simulado (hoy PDF: $0 · meta: $2,150,920)</span>
-                  <span className="font-mono-tabular font-semibold">
-                    ${config.confirmedFundingMxn.toLocaleString('es-MX')} MXN
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={2150920}
-                  step={50000}
-                  value={config.confirmedFundingMxn}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    onUpdateConfig({
-                      ...config,
-                      confirmedFundingMxn: val,
-                      fundsConfirmed: val > 0,
-                    });
-                  }}
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Conversión pipeline OP-F01..F11 (%)</span>
-                  <span className="font-mono-tabular font-semibold">{config.pipelineConversionPct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={config.pipelineConversionPct}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, pipelineConversionPct: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#0D8A82]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Participación máximo financiador (regla ≤ 35%)</span>
-                  <span className="font-mono-tabular font-semibold">{config.maxSingleDonorSharePct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={80}
-                  step={1}
-                  value={config.maxSingleDonorSharePct}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, maxSingleDonorSharePct: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#D97706]"
-                />
-              </label>
-            </div>
-          )}
-
-          {selectedModule === 'toc_meal_risks' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs">
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Comprensión ANTES (instrumento breve)</span>
-                  <span className="font-mono-tabular font-semibold">{config.comprehensionBeforeScore} pts</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={70}
-                  step={1}
-                  value={config.comprehensionBeforeScore}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, comprehensionBeforeScore: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Comprensión DESPUÉS (instrumento breve)</span>
-                  <span className="font-mono-tabular font-semibold">{config.comprehensionAfterScore} pts</span>
-                </div>
-                <input
-                  type="range"
-                  min={20}
-                  max={98}
-                  step={1}
-                  value={config.comprehensionAfterScore}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, comprehensionAfterScore: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#0D8A82]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Caída en referencias efectivas (&gt;10% = crítica)</span>
-                  <span className="font-mono-tabular font-semibold">{config.referralDropPct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={40}
-                  step={1}
-                  value={config.referralDropPct}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, referralDropPct: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#DC2626]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Factor de ajuste tras piloto 3 meses 2027</span>
-                  <span className="font-mono-tabular font-semibold">{config.pilotCalibrationFactor.toFixed(2)}x</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.5}
-                  max={1.5}
-                  step={0.05}
-                  value={config.pilotCalibrationFactor}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, pilotCalibrationFactor: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-            </div>
-          )}
-
-          {selectedModule === 'cloudflare_edge' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs">
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Multiplicador de carga (1x – 100x)</span>
-                  <span className="font-mono-tabular font-semibold">{config.loadMultiplier}x</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={100}
-                  step={1}
-                  value={config.loadMultiplier}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, loadMultiplier: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#08416D]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Concurrencia simulada (usuarios / req)</span>
-                  <span className="font-mono-tabular font-semibold">{config.concurrencyUsers}</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={5000}
-                  step={50}
-                  value={config.concurrencyUsers}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, concurrencyUsers: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#0D8A82]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Latencia artificial inyectada (ms)</span>
-                  <span className="font-mono-tabular font-semibold">{config.artificialLatencyMs} ms</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1000}
-                  step={10}
-                  value={config.artificialLatencyMs}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, artificialLatencyMs: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#D97706]"
-                />
-              </label>
-
-              <label className="space-y-1.5 block">
-                <div className="flex justify-between">
-                  <span>Tasa de acierto caché KV Edge (%)</span>
-                  <span className="font-mono-tabular font-semibold">{config.kvCacheHitRatePct}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={99}
-                  step={1}
-                  value={config.kvCacheHitRatePct}
-                  onChange={(e) =>
-                    onUpdateConfig({ ...config, kvCacheHitRatePct: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#0D8A82]"
-                />
-              </label>
-            </div>
-          )}
-
-          {/* Baseline reference strip inside parameter card */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-            <span>
-              Base PDF: $0 confirmado · 0 convenios N2 · T.C. {BASELINE_STRESS_CONFIG.fxRateMxnPerUsd.toFixed(2)} · POA $2,150,920/año
-            </span>
-            <span className="font-mono-tabular">
-              Riesgos activos: {summary.activatedRisksCount}/9
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom: Alerts + POA Starvation Table + 5-Step Funnel */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-5 bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-          <div className="flex items-center gap-2 mb-3">
-            <AlertTriangle className="w-4 h-4 text-[#D97706]" />
-            <h3 className="text-sm font-semibold text-[#08416D] dark:text-slate-100">
-              Alertas disparadas (reglas PDF + SRE)
-            </h3>
-          </div>
-          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-            {summary.alerts.map((al) => (
-              <div
-                key={al.id}
-                className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F4F8FA] dark:bg-[#09131C]"
-              >
-                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular">
-                  <span
-                    className={`font-semibold ${
-                      al.severity === 'CRÍTICA'
-                        ? 'text-[#DC2626] dark:text-[#F87171]'
-                        : al.severity === 'PREVENTIVA'
-                        ? 'text-[#D97706] dark:text-[#FBBF24]'
-                        : 'text-[#0D8A82] dark:text-[#5EEAD4]'
-                    }`}
-                  >
-                    {al.severity}
-                  </span>
-                  <span className="text-slate-400">{al.pdfRuleRef}</span>
-                </div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 mt-1">
-                  {al.title}
-                </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                  {al.detail}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="xl:col-span-7 bg-white dark:bg-[#0E1C28] border border-slate-200 dark:border-slate-800 rounded-xl p-5">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#0D8A82]" />
-              <h3 className="text-sm font-semibold text-[#08416D] dark:text-slate-100">
-                Estrangulamiento presupuestal por rubro POA
-              </h3>
-            </div>
-            <span className="font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
-              Confirmado: ${config.confirmedFundingMxn.toLocaleString('es-MX')} MXN
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-[#08416D] text-white">
-                  <th className="py-2 px-3 font-semibold">Código</th>
-                  <th className="py-2 px-3 font-semibold">Rubro</th>
-                  <th className="py-2 px-3 font-semibold text-right">Meta ajustada</th>
-                  <th className="py-2 px-3 font-semibold text-right">Cobertura</th>
-                  <th className="py-2 px-3 font-semibold">Estado</th>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead><tr className="border-b border-teal-100 text-[#08416D] dark:border-slate-700 dark:text-teal-300"><th className="py-2 pr-3">Mes</th><th className="py-2 pr-3">Flujo neto antes</th><th className="py-2 pr-3">Saldo acumulado antes</th><th className="py-2 pr-3">Flujo neto después</th><th className="py-2">Saldo acumulado después</th></tr></thead>
+            <tbody>
+              {filasSaldo.map((f) => (
+                <tr key={f.mes} className="border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-200">
+                  <td className="py-2 pr-3 font-bold">{f.mes} · {f.nombre} 2027</td>
+                  <td className="py-2 pr-3">{fmt(f.flujoAntes)}</td>
+                  <td className={'py-2 pr-3 font-bold ' + (f.saldoAntes < 0 ? 'text-red-600' : 'text-emerald-700')}>{fmt(f.saldoAntes)}</td>
+                  <td className="py-2 pr-3">{fmt(f.flujoDespues)}</td>
+                  <td className={'py-2 font-bold ' + (f.saldoDespues < 0 ? 'text-red-600' : 'text-emerald-700')}>{fmt(f.saldoDespues)}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {summary.poaStarvation.map((row) => (
-                  <tr key={row.code}>
-                    <td className="py-2 px-3 font-mono-tabular font-semibold">{row.code}</td>
-                    <td className="py-2 px-3">{row.name}</td>
-                    <td className="py-2 px-3 text-right font-mono-tabular">
-                      ${row.targetMxn.toLocaleString('es-MX')}
-                    </td>
-                    <td className="py-2 px-3 text-right font-mono-tabular">{row.coveragePct}%</td>
-                    <td
-                      className={`py-2 px-3 font-semibold ${
-                        row.status === 'Financiado'
-                          ? 'text-[#0D8A82] dark:text-[#5EEAD4]'
-                          : row.status === 'Parcial'
-                          ? 'text-[#D97706] dark:text-[#FBBF24]'
-                          : 'text-[#DC2626] dark:text-[#F87171]'
-                      }`}
-                    >
-                      {row.status}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+        <div className="mt-4 rounded-2xl bg-[#E4F2F8] p-4 dark:bg-slate-800">
+          <h4 className="font-bold text-slate-900 dark:text-white">Actividades/metas sin financiamiento o reducidas, en orden de recorte</h4>
+          <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">Criterio declarado: proteger primero orientación y referencias. Orden de recorte de menor a mayor protección: talleres, informe/MEAL, directorio/convenios, paquetes, amparos, actas, orientación y administración al final solo si el faltante lo exige. El faltante a cubrir es la brecha después ({fmt(brechaDespues)}); la meta perdida se calcula proporcionalmente al recorte sobre el costo anual de su línea.</p>
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700 dark:text-slate-200">
+            {ordenRecorte.map((a) => <li key={a.nombre}>{a.nombre}: {a.recorteNecesario > 0 ? 'sin financiamiento/reducida en ' + fmt(a.recorteNecesario) + (a.meta > 0 ? ', meta que se pierde: ' + a.metaPerdida.toFixed(1) + ' de ' + a.meta + ' ' + a.unidadMeta : '') : 'protegida en esta corrida'}.</li>)}
+          </ul>
+        </div>
+      </section>
     </div>
   );
 };

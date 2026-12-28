@@ -25,7 +25,7 @@ export type ViewId =
   | 'planeacionEstrategica'
   | 'planeacionOperativa'
   | 'procuracion'
-  | 'gobernanza';
+  | 'gobernanza' | 'desarrolloProcuracion';
 
 export interface GlobalFilters {
   bloque: 'Todos' | Bloque;

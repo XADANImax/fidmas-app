@@ -64,7 +64,7 @@ export const ResumenAlcanceView: React.FC<Props> = ({
 
           <div className="lg:w-72 shrink-0 border border-slate-200 dark:border-slate-800 rounded-lg p-4 bg-[#F4F8FA] dark:bg-[#09131C]">
             <p className="text-xs font-semibold text-[#08416D] dark:text-[#6EC1E4]">
-              Estado del simulador activo
+              Estado del simulador
             </p>
             <p className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">
               {stressSummary.serviceOperationalState}

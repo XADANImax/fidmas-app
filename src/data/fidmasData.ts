@@ -112,7 +112,7 @@ export const THREE_CORRECTIONS: CorrectionItem[] = [
     title: 'NO: IPO > 80% garantizado',
     description:
       'Era meta directiva de la Entrega 1. No es un resultado que FIDMAS controle; sale como indicador propio y queda como contexto.',
-    certeza: 'HECHO VERIFICADO',
+    certeza: 'META DEL PLAN',
     eje: 'Transversal',
     page: 2,
   },
@@ -1009,7 +1009,7 @@ export const MEAL_BOARD_INDICATORS: MealIndicator[] = [
     frequency: 'Mensual',
     semaphore: 'Confirmado hoy: $0',
     eje: 'Fiduciario',
-    certeza: 'HECHO VERIFICADO',
+    certeza: 'META DEL PLAN',
   },
   {
     id: 'meal-8',

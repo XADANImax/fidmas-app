@@ -589,9 +589,9 @@ export function runStressSimulation(
       id: 'alert-corridor',
       module: 'tda_corridor',
       severity: cfg.destinationRestrictionPct > 40 ? 'CRÍTICA' : 'PREVENTIVA',
-      title: `Presión transfronteriza (T.C. ${cfg.fxRateMxnPerUsd.toFixed(2)}, rutas viables ${viableRoutesPct}%)`,
+      title: `Presión transfronteriza (T.C. ${cfg.fxRateMxnPerUsd.toFixed(2)}, destinos viables ${viableRoutesPct}%)`,
       detail: `Desviación cambiaria de ${fxDeviationPct >= 0 ? '+' : ''}${fxDeviationPct.toFixed(1)}% respecto al supuesto 17.50 y retraso SCJN 98/2026 de ${cfg.scjnDelayMonths} meses.`,
-      pdfRuleRef: 'Págs. 4 y 14 · Corredor y Factores externos',
+      pdfRuleRef: 'Págs. 4 y 14 · Alcance y Factores externos',
     });
   }
 
